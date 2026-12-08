@@ -55,8 +55,10 @@ function ai_install_3p_skills() {
 function ai_setup_skills() {
 	mkdir -p ${AI_AGENT_SKILLS_DIR} || return 1;
 
+	# Link each skill flat (skills/<category>/<skill> -> ~/.agents/skills/<skill>):
+	# agents such as omp only discover ~/.agents/skills/<name>/SKILL.md.
 	local DIR;
-	for DIR in "${FILES_PLUGIN_AI_AGENT_SKILLS}"/*/; do
+	for DIR in "${FILES_PLUGIN_AI_AGENT_SKILLS}"/*/*/; do
 		DIR="${DIR%/}";
 		files_linkdir "${DIR}" "${AI_AGENT_SKILLS_DIR}/${DIR##*/}" true;
 	done
@@ -94,5 +96,5 @@ function ai_setup_agents_md() {
 	done
 }
 
-[[ -f "${AI_AGENT_SKILLS_DIR}/tools" ]] || ai_setup_skills
+ai_setup_skills
 ai_setup_agents_md
