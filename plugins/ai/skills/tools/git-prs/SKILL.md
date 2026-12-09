@@ -1,4 +1,6 @@
 ---
+name: git-prs
+description: Tips and flows for handling GitHub pull requests, such as efficiently watching PR checks with gh. Use when opening, monitoring or managing PRs.
 ---
 
 
