@@ -9,7 +9,7 @@ Ensure the current work happens in an isolated workspace, without disturbing the
 
 **Done when:** the caller is working in an isolated tree — existing or newly created — and its path and branch have been reported, or a blocker has been reported instead.
 
-**Order of operations: detect existing isolation -> prefer a native worktree tool -> fall back to plain git.** Never create a worktree the harness cannot see.
+**Order of operations: detect existing isolation -> prefer `ovnfs` -> prefer a native worktree tool -> fall back to plain git.** Never create a worktree the harness cannot see.
 
 **Two modes, set by the caller's need:**
 
@@ -32,21 +32,35 @@ git rev-parse --absolute-git-dir                     # absolute git dir for this
 - **Non-empty** -> submodule; treat it as a normal checkout and continue to Step 1.
 - **Empty** -> **already isolated**. Report the worktree path (`git rev-parse --show-toplevel`) and current branch, then **work in place** — a worktree-from-worktree lands in the wrong tree and is invisible to the harness that made the current one. In isolate-an-existing-ref mode, check that ref out here (unless it is already current) rather than nesting a worktree.
 
-## Step 1: If there is `ovnfs` available use it
+## Step 1: Use ovnfs when available
 
-```
-    cd ~/code/<repo>;
-    P=$(git fetch origin && ovnfs new --name <branch> --rev origin/<new-branch>);
-    cd $P && git switch -c <new branch>;
+Check `command -v ovnfs`. If present, use it and stop. `ovnfs new` prints only the checkout's path. The name must be lowercase `a-z0-9._-`.
+
+New work:
+
+```bash
+cd "$(git rev-parse --show-toplevel)" && git fetch origin \
+  && P=$(ovnfs new --name <slug> --rev origin/<base>) \
+  && cd "$P" && git switch -c <branch>
 ```
 
-## Step 1: Prefer the harness's native worktree tool
+Existing ref (branch, PR head, or commit): use `--rev <ref>` and switch to or track that branch:
+
+```bash
+cd "$(git rev-parse --show-toplevel)" && git fetch origin \
+  && P=$(ovnfs new --name <slug> --rev <ref>) \
+  && cd "$P" && git switch <branch>   # or: git switch -c <branch> --track origin/<branch>
+```
+
+Land the work back with `ovnfs land <slug>` (or push the branch). Remove the checkout with `ovnfs rm <slug>`.
+
+## Step 2: Prefer the harness's native worktree tool
 
 If the harness provides a native worktree primitive — for example an `EnterWorktree` / `WorktreeCreate` tool, a `/worktree` command, or a `--worktree` flag — use it and stop. Native tools place, track, and clean up the worktree so the harness can manage it. A behind-the-back `git worktree add` creates phantom state the harness cannot see, navigate to, or clean up.
 
-## Step 2: Git fallback
+## Step 3: Git fallback
 
-Only when there is no native tool **and** Step 0 found no existing isolation.
+Only when `ovnfs` is unavailable, there is no native tool, **and** Step 0 found no existing isolation.
 
 1. **Run from the repo root:** `cd "$(git rev-parse --show-toplevel)"`. The paths below are repo-root-relative, but the skill runs from the user's current directory — without this, `.worktrees/<branch>` and the `.gitignore` edit land in a subdirectory (e.g. `src/.worktrees/...`).
 2. Choose a meaningful branch name from the work description (e.g. `feat/login`, `fix/email-validation`) — never an opaque auto-generated one. Base: origin's default branch, else `main`.
