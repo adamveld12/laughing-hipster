@@ -36,6 +36,7 @@ Change line format: `PR 14:03:22 o/r#48 checks: PENDING -> FAILURE (failed: stac
 ## Reactions
 
 - `checks ... FAILURE`: read the failing job's log before any rerun. Rerun only for a confirmed flake.
+- `checks ... FAILURE` from a "Branch is not up to date with main" job (or a similar up-to-date gate): rebase onto the base branch and push with `--force-with-lease`. Never merge the base branch into the branch.
 - `merge ... CONFLICTING` or `mergestate ... BEHIND`: rebase onto the base branch (never merge it in), check `git diff --check`, then push.
 - `threads` went up, or `review: ... CHANGES_REQUESTED`: run `pr-watch threads PR` and answer each thread with a fixing commit SHA or a reason.
 - `state ... MERGED`: put follow-up work on a new branch, never the merged one.
