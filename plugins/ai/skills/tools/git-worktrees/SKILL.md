@@ -32,6 +32,14 @@ git rev-parse --absolute-git-dir                     # absolute git dir for this
 - **Non-empty** -> submodule; treat it as a normal checkout and continue to Step 1.
 - **Empty** -> **already isolated**. Report the worktree path (`git rev-parse --show-toplevel`) and current branch, then **work in place** — a worktree-from-worktree lands in the wrong tree and is invisible to the harness that made the current one. In isolate-an-existing-ref mode, check that ref out here (unless it is already current) rather than nesting a worktree.
 
+## Step 1: If there is `ovnfs` available use it
+
+```
+    cd ~/code/<repo>;
+    P=$(git fetch origin && ovnfs new --name <branch> --rev origin/<new-branch>);
+    cd $P && git switch -c <new branch>;
+```
+
 ## Step 1: Prefer the harness's native worktree tool
 
 If the harness provides a native worktree primitive — for example an `EnterWorktree` / `WorktreeCreate` tool, a `/worktree` command, or a `--worktree` flag — use it and stop. Native tools place, track, and clean up the worktree so the harness can manage it. A behind-the-back `git worktree add` creates phantom state the harness cannot see, navigate to, or clean up.
