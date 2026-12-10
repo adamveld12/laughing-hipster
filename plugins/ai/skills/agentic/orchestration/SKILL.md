@@ -26,6 +26,24 @@ cmux identify --json >/dev/null 2>&1 && echo cmux   # cmux surface
 - The user names a terminal: use that one, whatever the detection says.
 - The patterns and safety rules below apply in every environment. The commands and the `ag_*` helpers are tmux only.
 
+## Second: is the work already done?
+
+Before spawning an agent for any task, check whether the requested result already exists. This takes a few read-only commands and saves a whole agent run.
+
+```bash
+git fetch -q origin && git show origin/<trunk>:<path>     # is the change already on trunk?
+git log origin/<trunk> --oneline -i --grep '<keyword>'    # was it committed recently?
+gh pr list --state all --search '<keyword>' --limit 10    # is there an open or merged PR?
+git branch -a | grep -i '<keyword>'                       # is there a branch or worktree for it?
+```
+
+Also list the running agents (`tern ls`, `ag_list`) for one already working on the same task.
+
+- **Already done, partly done, or in progress:** don't spawn. Tell the user what exists (file and line, commit, PR link or agent block), then ask with the question tool whether they are sure they want to go ahead. Offer: skip, do only the remaining part, or run it anyway.
+- **Not done:** spawn without asking.
+- Check trunk on the remote, not only the local checkout, which may be stale or on another branch.
+- Keep the check to the requested outcome. Don't audit the whole repo.
+
 ## With tmux
 
 One orchestrator agent finds other agent panes through the tmux server and drives them with `send-keys`. Workers are any coding agent CLI (`claude`, `codex`, `pi`, `jq`, ...) and are treated identically: start the CLI in a pane, wait for its prompt, send text, read the screen back.
