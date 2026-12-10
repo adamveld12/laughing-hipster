@@ -32,6 +32,7 @@ Always check:
 - **Defensive coding:** redundant validation, catch-alls, retries or fallbacks for states that cannot occur. Flag missing basics that would crash.
 - **Security:** unsanitized input (SQL, shell, path, template, SSRF), secrets in code or logs, missing authz checks, roles broader than least privilege, wildcard IAM/RBAC, a shared or default service account instead of one per service.
 - **Kubernetes / platform availability:** missing resource requests/limits, missing or wrong liveness/readiness probes, no PodDisruptionBudget, single replica for a serving workload, `latest` image tags, missing anti-affinity, privileged or root containers, no `securityContext`, unsafe rollout strategy, migrations or config changes that break a rolling deploy.
+- **Linear link:** the PR title, body or branch references a Linear ticket (e.g. `ENG-123`) and the ticket matches the change. Missing or mismatched link is a Low finding.
 
 Only report real findings with evidence in the diff. No style nits that a linter would catch.
 
@@ -54,10 +55,10 @@ Then:
 ## 4. Post
 
 - **Pick mode:** ask Adam which numbers to post and the review action (comment, request changes, approve) with the Question tool. Recommend request changes when any Critical/High finding is picked.
-- **Auto mode:** post all findings; request changes if any Critical/High, else comment.
+- **Auto mode:** post all findings except Nits; request changes if any Critical/High, else comment.
 - **Adam's own PR:** GitHub disallows approve/request-changes on your own PR; post as a comment review only, and offer to fix the findings instead.
 
-Post as one review so Adam's reviewers get a single notification. Write comments in Adam's voice: short, direct, with the suggested fix. No mention of AI.
+Post as one review so Adam's reviewers get a single notification. Write comments in Adam's voice: short, direct, with the suggested fix. Never mention AI, agents or tooling in posted comments.
 
 ```bash
 gh api repos/<owner>/<repo>/pulls/<N>/reviews -X POST --input - <<'EOF'
