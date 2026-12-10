@@ -1,9 +1,32 @@
 ---
 name: agentic-orchestration
-description: "Use for anything involving tmux, multiple coding agents, agent teams, orchestrator/worker setups, agent-to-agent message passing, send-keys or capture-pane between panes, finding other agent panes/windows/sessions, or driving agents (claude, codex, pi, jq, others) locally or over ssh, kubectl exec or docker exec."
+description: "Use for anything involving tmux, Tern or cmux panes, multiple coding agents, agent teams, orchestrator/worker setups, agent-to-agent message passing, send-keys or capture-pane between panes, finding other agent panes/windows/sessions, or driving agents (claude, codex, pi, jq, others) locally or over ssh, kubectl exec or docker exec."
 ---
 
-# Agentic orchestration with tmux
+# Agentic orchestration
+
+## First: which terminal am I in?
+
+Check before spawning or messaging anything, then load the matching skill and use its commands:
+
+```bash
+[ -n "$TERN_PANE" ] && echo tern                    # Tern block
+[ -n "$TMUX" ] && echo tmux                         # tmux pane
+cmux identify --json >/dev/null 2>&1 && echo cmux   # cmux surface
+```
+
+| Environment | Skill to load | Spawn | Send | Read |
+|---|---|---|---|---|
+| Tern | `tern` | `tern new tab --json -- CMD` | `tern send BLOCK paste`, then `keys enter` | `tern capture BLOCK --surfaces` |
+| tmux | `tmux`, plus the rest of this skill | `ag_spawn` | `ag_send` | `ag_read` |
+| cmux | `cmux` | `cmux new-workspace --command CMD` | see the `cmux` skill | see the `cmux` skill |
+
+- More than one matches (tmux inside Tern): use the innermost, tmux.
+- None matches: ask the user which terminal to use. Don't start a detached tmux server they aren't watching.
+- The user names a terminal: use that one, whatever the detection says.
+- The patterns and safety rules below apply in every environment. The commands and the `ag_*` helpers are tmux only.
+
+## With tmux
 
 One orchestrator agent finds other agent panes through the tmux server and drives them with `send-keys`. Workers are any coding agent CLI (`claude`, `codex`, `pi`, `jq`, ...) and are treated identically: start the CLI in a pane, wait for its prompt, send text, read the screen back.
 
