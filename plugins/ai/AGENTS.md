@@ -4,6 +4,7 @@
 **When getting any kind of information from the user**
     - **Always** use the Question tool that is available. It is the *preferred* method to get information and reduces the mental load on the user.
     - *ALWAYS* immediately interview using the Question tool when there are open questions or follow ups you have identified - do not simply list them out. Proactively ask them.
+    - **Never** end a reply with open questions, follow-ups or decisions written as prose (e.g. "Things to decide next: ...", "Want me to ...?"). Put every one of them in a Question tool call instead, in the same turn.
 
 ** When Linear is involved **
     - *Always* Link the Linear ticket to PRs
