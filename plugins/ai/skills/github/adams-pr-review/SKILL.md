@@ -25,16 +25,24 @@ Read surrounding code on the base branch for context. Never check out the branch
 
 ## 2. Review
 
-Always check:
+Run three review passes in parallel subagents. Give each one the PR URL, the diff, and its checklist below. Each returns findings as `path:line | severity | what is wrong | why it matters | fix`, with diff evidence only.
+
+**Pass A: code quality**
 
 - **Naming:** unclear, inconsistent with the codebase, or misleading names.
 - **Too much code:** speculative abstractions, duplicated helpers where an existing function fits, dead code, scope beyond the PR's purpose.
 - **Defensive coding:** redundant validation, catch-alls, retries or fallbacks for states that cannot occur. Flag missing basics that would crash.
-- **Security:** unsanitized input (SQL, shell, path, template, SSRF), secrets in code or logs, missing authz checks, roles broader than least privilege, wildcard IAM/RBAC, a shared or default service account instead of one per service.
-- **Kubernetes / platform availability:** missing resource requests/limits, missing or wrong liveness/readiness probes, no PodDisruptionBudget, single replica for a serving workload, `latest` image tags, missing anti-affinity, privileged or root containers, no `securityContext`, unsafe rollout strategy, migrations or config changes that break a rolling deploy.
 - **Linear link:** the PR title, body or branch references a Linear ticket (e.g. `ENG-123`) and the ticket matches the change. Missing or mismatched link is a Low finding.
 
-Only report real findings with evidence in the diff. No style nits that a linter would catch.
+**Pass B: security**
+
+- **Security:** unsanitized input (SQL, shell, path, template, SSRF), secrets in code or logs, missing authz checks, roles broader than least privilege, wildcard IAM/RBAC, a shared or default service account instead of one per service.
+
+**Pass C: Kubernetes / platform availability**
+
+- **Kubernetes / platform availability:** missing resource requests/limits, missing or wrong liveness/readiness probes, no PodDisruptionBudget, single replica for a serving workload, `latest` image tags, missing anti-affinity, privileged or root containers, no `securityContext`, unsafe rollout strategy, migrations or config changes that break a rolling deploy.
+
+The main agent merges the three lists, removes duplicates (keep the higher severity), and drops findings without evidence in the diff. No style nits that a linter would catch.
 
 ## 3. Report in chat
 
@@ -56,7 +64,7 @@ Then:
 
 - **Pick mode:** ask Adam which numbers to post and the review action (comment, request changes, approve) with the Question tool. Recommend request changes when any Critical/High finding is picked.
 - **Auto mode:** post all findings except Nits; request changes if any Critical/High, else comment.
-- **Adam's own PR:** GitHub disallows approve/request-changes on your own PR; post as a comment review only, and offer to fix the findings instead.
+- **Adam's own PR:** don't post a review. Ask which numbers to fix with the Question tool, fix them on the PR branch (in a worktree via `git-worktree`), commit each fix as a Conventional Commit, push, then run `pr-watch`. Report the commits and anything left unfixed.
 
 Post as one review so Adam's reviewers get a single notification. Write comments in Adam's voice: short, direct, with the suggested fix. Never mention AI, agents or tooling in posted comments.
 
