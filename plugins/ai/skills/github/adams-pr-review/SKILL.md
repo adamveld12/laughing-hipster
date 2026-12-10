@@ -66,7 +66,26 @@ Then:
 - **Auto mode:** post all findings except Nits; request changes if any Critical/High, else comment.
 - **Adam's own PR:** don't post a review. Ask which numbers to fix with the Question tool, fix them on the PR branch (in a worktree via `git-worktree`), commit each fix as a Conventional Commit, push, then run `pr-watch`. Report the commits and anything left unfixed.
 
-Post as one review so Adam's reviewers get a single notification. Write comments in Adam's voice: short, direct, with the suggested fix. Never mention AI, agents or tooling in posted comments.
+Post as one review so Adam's reviewers get a single notification. Never mention AI, agents or tooling in posted comments.
+
+### Adam's voice
+
+- Short. Ask a probing question instead of giving an order: "Why not …?", "Is it worth adding …?", "Could this reuse …?"
+- Put the evidence and the fix in inline code: names, file:line, a corrected snippet.
+- Critical or High findings are stated directly with the fix: "X does not exist. Use `Y`."
+- No `nit:` or `blocking:` prefixes. Show severity through wording, plus "nit" in the prose when it fits.
+- Plain sentences, casual tone, almost no exclamation marks. Emoji only in approvals.
+- Approval bodies are one line: `LGTM 🚢`, `🚀`, or "One nit/suggestion but otherwise 🚢".
+- If the review has only minor findings, close with "Otherwise looks good 👍".
+
+Examples from his past reviews:
+
+```
+Why not always run `--ignore-not-found=true`?
+is it worth adding one for address? `arn:aws:dataprotection::aws:data-identifier/Address`
+`getAnnouncementQueryKey()` does not exist. Use `getRegistryBirthAnnouncementsQueryKey(registryId)`.
+Could this compute `maximum(:id) + 1` after the example creates its records? Before, the first fixture can take that id.
+```
 
 ```bash
 gh api repos/<owner>/<repo>/pulls/<N>/reviews -X POST --input - <<'EOF'
