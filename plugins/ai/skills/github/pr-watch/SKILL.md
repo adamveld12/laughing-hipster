@@ -35,8 +35,16 @@ Change line format: `PR 14:03:22 o/r#48 checks: PENDING -> FAILURE (failed: stac
 
 ## Reactions
 
-- `checks ... FAILURE`: read the failing job's log before any rerun. Rerun only for a confirmed flake.
+- `checks ... FAILURE`: start root cause analysis right away, without waiting to be asked. Keep the watcher running.
+  1. Find the failed run and job: `gh pr checks <N> -R <o/r>`, then `gh run view <run-id> -R <o/r> --log-failed`.
+  2. Find the first real error, not the last line. Trace it to the commit, file and line that caused it (`gh pr diff`, the repo at the PR head).
+  3. Classify it: code bug, test bug, out-of-date branch, config/infra, or flake. Call it a flake only with evidence (it passes on rerun or on main with the same SHA, or the error is a known network/timeout error).
+  4. Report: failing check, root cause in one sentence, the log lines and file:line that prove it, and the proposed fix. Then ask with the Question tool: fix and push, rerun (flakes only), or leave it. Rerun only for a confirmed flake.
 - `checks ... FAILURE` from a "Branch is not up to date with main" job (or a similar up-to-date gate): rebase onto the base branch and push with `--force-with-lease`. Never merge the base branch into the branch.
+- `checks ... SUCCESS` on every PR (all checks green):
+  - **Auto-merge requested** (Adam said "auto-merge", "merge when green", or similar): merge with `gh pr merge <N> -R <o/r> --rebase`. If the merge is blocked by required reviews or a merge queue, use `gh pr merge <N> -R <o/r> --rebase --auto` and keep watching until `state ... MERGED`. Report the merge.
+  - **Otherwise:** ask with the Question tool what to do next. Options: merge (rebase), mark ready for review (if draft), request reviewers, or keep watching. Include review state and unresolved threads (`pr-watch threads PR`) in the question.
+  - Never merge with unresolved threads or `CHANGES_REQUESTED`, even in auto-merge mode. Report what blocks the merge instead.
 - `merge ... CONFLICTING` or `mergestate ... BEHIND`: rebase onto the base branch (never merge it in), check `git diff --check`, then push.
 - `threads` went up, or `review: ... CHANGES_REQUESTED`: run `pr-watch threads PR` and answer each thread with a fixing commit SHA or a reason.
 - `state ... MERGED`: put follow-up work on a new branch, never the merged one.
