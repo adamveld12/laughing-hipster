@@ -1,0 +1,442 @@
+#!/usr/bin/env python3
+"""Watch GitHub PRs and print one line per change (state, checks, review, threads, merge, queue, head).
+
+Usage: pr-watch [watch|status|threads] [options] PR...
+PR is a URL (https://github.com/o/r/pull/N), o/r#N, or N/#N with --repo o/r.
+Exit codes: 0 ok / condition met, 2 usage error, bad data or repeated gh failures.
+Requires the gh CLI (authenticated) and Python 3.8+.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+
+MAX_GH_FAILURES = 3
+BODY_LIMIT = 400
+
+SNAPSHOT_QUERY = """
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      state isDraft mergeable mergeStateStatus reviewDecision headRefOid
+      mergeQueueEntry { state position }
+      commits(last: 1) { nodes { commit { statusCheckRollup {
+        state
+        contexts(first: 100) { nodes {
+          __typename
+          ... on CheckRun { name status conclusion }
+          ... on StatusContext { context state }
+        } }
+      } } } }
+      latestReviews(first: 50) { nodes { author { login } state } }
+      reviewThreads(first: 100) { nodes {
+        isResolved
+        comments(last: 1) { nodes { author { login } } }
+      } }
+      comments { totalCount }
+    }
+  }
+}
+"""
+
+THREADS_QUERY = """
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      state
+      reviewThreads(first: 100) { nodes {
+        isResolved path line originalLine
+        first: comments(first: 1) { nodes { author { login } body url } }
+        last: comments(last: 1) { nodes { author { login } body url } }
+      } }
+      reviews(last: 100) { nodes { author { login } state submittedAt body } }
+    }
+  }
+}
+"""
+
+STATES = ("OPEN", "MERGED", "CLOSED")
+MERGEABLE = ("MERGEABLE", "CONFLICTING", "UNKNOWN")
+DECISIONS = ("APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED")
+CHECK_FAIL = ("FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED")
+DEFINITE_ERRORS = {"NOT_FOUND", "FORBIDDEN", "INSUFFICIENT_SCOPES"}
+
+
+class PrError(Exception):
+    """Bad or missing data for a PR (not retryable)."""
+
+
+class GhFailure(Exception):
+    """gh process failed without usable JSON (network etc.; retryable)."""
+
+
+def now():
+    return datetime.now(timezone.utc).strftime("%H:%M:%S")
+
+
+def out(line):
+    sys.stdout.write(line + "\n")
+    sys.stdout.flush()
+
+
+def parse_pr(spec, default_repo):
+    """Return (owner, repo, number) or None when spec is invalid."""
+    m = re.match(r"^https?://github\.com/([^/\s]+)/([^/\s]+)/pull/(\d+)(?:[/?#].*)?$", spec)
+    if m:
+        return m.group(1), m.group(2), int(m.group(3))
+    m = re.match(r"^([^/\s#]+)/([^/\s#]+)#(\d+)$", spec)
+    if m:
+        return m.group(1), m.group(2), int(m.group(3))
+    m = re.match(r"^#?(\d+)$", spec)
+    if m and default_repo:
+        owner, _, repo = default_repo.partition("/")
+        return owner, repo, int(m.group(1))
+    return None
+
+
+def current_repo():
+    try:
+        res = subprocess.run(
+            ["gh", "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"],
+            capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    name = res.stdout.strip()
+    return name if res.returncode == 0 and "/" in name else None
+
+
+def graphql(query, pr):
+    owner, repo, number = pr
+    cmd = ["gh", "api", "graphql", "-f", "query=" + query,
+           "-f", "owner=" + owner, "-f", "name=" + repo, "-F", "number=%d" % number]
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise GhFailure(str(e))
+    try:
+        data = json.loads(res.stdout)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        msg = (res.stderr.strip() or res.stdout.strip() or "gh exited %d" % res.returncode)
+        raise GhFailure(msg.splitlines()[0][:300])
+    if data.get("errors"):
+        msgs, types = [], set()
+        for e in data["errors"]:
+            msgs.append(e.get("message", str(e)) if isinstance(e, dict) else str(e))
+            types.add(e.get("type") if isinstance(e, dict) else None)
+        msg = "GraphQL error: " + "; ".join(msgs)[:300]
+        if types <= DEFINITE_ERRORS:
+            raise PrError(msg)
+        raise GhFailure(msg)  # timeouts, rate limits and other server-side errors are retried
+    pr_data = ((data.get("data") or {}).get("repository") or {}).get("pullRequest")
+    if not isinstance(pr_data, dict) or not pr_data:
+        raise PrError("no pull request data returned (PR not found or no access)")
+    return pr_data
+
+
+def nodes(obj):
+    return ((obj or {}).get("nodes")) or []
+
+
+def login(node):
+    return ((node or {}).get("author") or {}).get("login") or "ghost"
+
+
+def normalize(pr):
+    """Flatten the GraphQL payload into a snapshot dict. Raises PrError on bad data."""
+    state = pr.get("state")
+    if state not in STATES:
+        raise PrError("unrecognized state %r" % (state,))
+    mergeable = pr.get("mergeable")
+    if mergeable not in MERGEABLE:
+        raise PrError("unrecognized mergeable %r" % (mergeable,))
+    mstate = pr.get("mergeStateStatus")
+    if not mstate:
+        raise PrError("empty mergeStateStatus")
+    decision = pr.get("reviewDecision")
+    if decision is not None and decision not in DECISIONS:
+        raise PrError("unrecognized reviewDecision %r" % (decision,))
+    head = pr.get("headRefOid")
+    if not head:
+        raise PrError("empty headRefOid")
+    commits = nodes(pr.get("commits"))
+    if not commits:
+        raise PrError("no head commit data")
+    rollup = (commits[0].get("commit") or {}).get("statusCheckRollup")
+
+    failed, pending = [], 0
+    rollup_state = None
+    if rollup:
+        rollup_state = rollup.get("state")
+        for c in nodes(rollup.get("contexts")):
+            if c.get("__typename") == "CheckRun":
+                if c.get("status") != "COMPLETED":
+                    pending += 1
+                elif c.get("conclusion") in CHECK_FAIL:
+                    failed.append(c.get("name") or "?")
+            else:
+                st = c.get("state")
+                if st in ("PENDING", "EXPECTED"):
+                    pending += 1
+                elif st in ("FAILURE", "ERROR"):
+                    failed.append(c.get("context") or "?")
+    if failed or rollup_state in ("FAILURE", "ERROR"):
+        checks = "FAILURE"
+    elif pending or rollup_state in ("PENDING", "EXPECTED"):
+        checks = "PENDING"
+    elif rollup_state:
+        checks = rollup_state
+    else:
+        checks = "NONE"
+
+    entry = pr.get("mergeQueueEntry")
+    if entry:
+        pos = entry.get("position")
+        queue = "%s #%s" % (entry.get("state") or "QUEUED", pos) if pos is not None else (entry.get("state") or "QUEUED")
+    else:
+        queue = "none"
+
+    reviewers = {}
+    for r in nodes(pr.get("latestReviews")):
+        reviewers.setdefault(r.get("state"), []).append(login(r))
+
+    unresolved = [t for t in nodes(pr.get("reviewThreads")) if not t.get("isResolved")]
+    thread_authors = []
+    for t in unresolved:
+        last = nodes(t.get("comments"))
+        a = login(last[0]) if last else "ghost"
+        if a not in thread_authors:
+            thread_authors.append(a)
+
+    return {
+        "state": "DRAFT" if state == "OPEN" and pr.get("isDraft") else state,
+        "merge": mergeable,
+        "mstate": mstate,
+        "review": decision or "NONE",
+        "reviewers": reviewers,
+        "checks": checks,
+        "failed": sorted(failed),
+        "pending": pending,
+        "queue": queue,
+        "threads": len(unresolved),
+        "thread_authors": thread_authors,
+        "comments": (pr.get("comments") or {}).get("totalCount", 0),
+        "head": head[:7],
+    }
+
+
+def review_detail(snap):
+    names = snap["reviewers"].get(snap["review"]) or []
+    if not names and snap["review"] in ("NONE", "REVIEW_REQUIRED"):
+        return ""
+    return ", ".join(names)
+
+
+def prefix(ref):
+    return "PR %s %s" % (now(), ref)
+
+
+def fmt_line(ref, field, old, new, detail=""):
+    line = "%s %s: %s -> %s" % (prefix(ref), field, old, new)
+    return line + (" (%s)" % detail if detail else "")
+
+
+def diff(ref, old, new):
+    """Return the lines describing differences between two snapshots."""
+    lines = []
+    if old["state"] != new["state"]:
+        lines.append(fmt_line(ref, "state", old["state"], new["state"]))
+    if old["merge"] != new["merge"]:
+        lines.append(fmt_line(ref, "merge", old["merge"], new["merge"]))
+    if old["mstate"] != new["mstate"]:
+        lines.append(fmt_line(ref, "mergestate", old["mstate"], new["mstate"]))
+    if old["review"] != new["review"]:
+        lines.append(fmt_line(ref, "review", old["review"], new["review"], review_detail(new)))
+    if old["checks"] != new["checks"] or (new["checks"] == "FAILURE" and old["failed"] != new["failed"]):
+        if new["failed"]:
+            detail = "failed: " + ", ".join(new["failed"])
+        elif new["pending"]:
+            detail = "pending: %d" % new["pending"]
+        else:
+            detail = ""
+        lines.append(fmt_line(ref, "checks", old["checks"], new["checks"], detail))
+    if old["threads"] != new["threads"]:
+        lines.append(fmt_line(ref, "threads", old["threads"], "%d unresolved" % new["threads"],
+                              ", ".join(new["thread_authors"])))
+    if old["queue"] != new["queue"]:
+        lines.append(fmt_line(ref, "queue", old["queue"], new["queue"]))
+    if old["head"] != new["head"]:
+        lines.append(fmt_line(ref, "head", old["head"], new["head"]))
+    return lines
+
+
+def full_line(ref, label, snap):
+    if snap["failed"]:
+        checks = "%s (failed: %s)" % (snap["checks"], ",".join(snap["failed"]))
+    elif snap["pending"]:
+        checks = "%s (pending: %d)" % (snap["checks"], snap["pending"])
+    else:
+        checks = snap["checks"]
+    parts = [
+        "state=%s" % snap["state"],
+        "merge=%s/%s" % (snap["merge"], snap["mstate"]),
+        "review=%s" % snap["review"],
+        "checks=%s" % checks,
+        "queue=%s" % snap["queue"],
+        "threads=%d" % snap["threads"],
+        "comments=%d" % snap["comments"],
+        "head=%s" % snap["head"],
+    ]
+    return "%s %s: %s" % (prefix(ref), label, " ".join(parts))
+
+
+def satisfied(snap, until):
+    if snap["state"] in ("MERGED", "CLOSED"):
+        return True
+    if until == "green":
+        return snap["checks"] == "SUCCESS"
+    if until == "approved":
+        return snap["review"] == "APPROVED"
+    return False
+
+
+def error_line(ref, msg, retry=None):
+    line = "ERROR %s %s: %s" % (now(), ref, msg)
+    if retry:
+        line += " (retry %d/%d)" % (retry, MAX_GH_FAILURES)
+    return line
+
+
+def fetch_snapshot(pr):
+    return normalize(graphql(SNAPSHOT_QUERY, pr))
+
+
+def cmd_status(prs, args):
+    code = 0
+    for pr in prs:
+        ref = "%s/%s#%d" % pr
+        try:
+            out(full_line(ref, "status", fetch_snapshot(pr)))
+        except (PrError, GhFailure) as e:
+            out(error_line(ref, e))
+            code = 2
+    return code
+
+
+def cmd_watch(prs, args):
+    refs = {pr: "%s/%s#%d" % pr for pr in prs}
+    snaps = {}
+    failures = {pr: 0 for pr in prs}
+    while True:
+        for pr in prs:
+            ref = refs[pr]
+            try:
+                new = fetch_snapshot(pr)
+                failures[pr] = 0
+            except PrError as e:
+                out(error_line(ref, e))
+                return 2
+            except GhFailure as e:
+                failures[pr] += 1
+                out(error_line(ref, e, failures[pr]))
+                if failures[pr] >= MAX_GH_FAILURES:
+                    return 2
+                continue
+            old = snaps.get(pr)
+            if old is None:
+                out(full_line(ref, "baseline", new))
+            else:
+                if new["merge"] == "UNKNOWN" and old["merge"] != "UNKNOWN":
+                    new["merge"] = old["merge"]  # GitHub recomputes lazily; not a real change
+                for line in diff(ref, old, new):
+                    out(line)
+            snaps[pr] = new
+        if len(snaps) == len(prs) and all(satisfied(snaps[pr], args.until) for pr in prs):
+            out("PR %s done: --until %s satisfied for %s" % (now(), args.until, ", ".join(refs[p] for p in prs)))
+            return 0
+        time.sleep(args.interval)
+
+
+def one_line(text, limit=BODY_LIMIT):
+    text = re.sub(r"<!--.*?-->", " ", text or "", flags=re.S)  # bot metadata (CodeRabbit)
+    text = " ".join(re.sub(r"<[^>]+>", " ", text).split())
+    return text if len(text) <= limit else text[:limit].rstrip() + "..."
+
+
+def cmd_threads(prs, args):
+    code = 0
+    for pr in prs:
+        ref = "%s/%s#%d" % pr
+        try:
+            data = graphql(THREADS_QUERY, pr)
+        except (PrError, GhFailure) as e:
+            out(error_line(ref, e))
+            code = 2
+            continue
+        threads = [t for t in nodes(data.get("reviewThreads")) if not t.get("isResolved")]
+        out("%s: %d unresolved thread(s)" % (ref, len(threads)))
+        for t in threads:
+            first = (nodes(t.get("first")) or [{}])[0]
+            last = (nodes(t.get("last")) or [{}])[0]
+            line = t.get("line") or t.get("originalLine")
+            loc = "%s:%s" % (t.get("path"), line) if line else str(t.get("path"))
+            text = "THREAD %s @%s: %s" % (loc, login(first), one_line(first.get("body")))
+            if last and last.get("url") != first.get("url") and login(last) != login(first):
+                text += " | latest reply @%s" % login(last)
+            out("%s | %s" % (text, first.get("url") or ""))
+        reviews = [r for r in nodes(data.get("reviews")) if (r.get("body") or "").strip()]
+        out("%s: %d review(s) with a body" % (ref, len(reviews)))
+        for r in reviews:
+            out("REVIEW @%s %s %s: %s" % (login(r), r.get("state"), r.get("submittedAt") or "-",
+                                          one_line(r.get("body"))))
+    return code
+
+
+def build_parser():
+    p = argparse.ArgumentParser(
+        prog="pr-watch",
+        usage="pr-watch [watch|status|threads] [options] PR...",
+        description="Watch GitHub PRs. PR: URL, o/r#N, or N/#N with --repo o/r. Default subcommand: watch.")
+    p.add_argument("--repo", metavar="o/r", help="repo for bare N/#N specs (default: current directory's repo)")
+    p.add_argument("--interval", type=int, default=60, help="watch: poll seconds (default 60)")
+    p.add_argument("--until", choices=("merged", "green", "approved"), default="merged",
+                   help="watch: exit 0 when every PR is merged/closed, has all checks passing, or is approved")
+    p.add_argument("prs", nargs="+", metavar="PR")
+    return p
+
+
+def main(argv):
+    cmd = "watch"
+    if argv and argv[0] in ("watch", "status", "threads"):
+        cmd, argv = argv[0], argv[1:]
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.interval < 1:
+        parser.error("--interval must be >= 1")
+    if args.repo and not re.match(r"^[^/\s]+/[^/\s]+$", args.repo):
+        parser.error("--repo must look like owner/repo")
+    default_repo = args.repo
+    prs = []
+    for spec in args.prs:
+        if default_repo is None and re.match(r"^#?\d+$", spec):
+            default_repo = current_repo()
+            if not default_repo:
+                parser.error("cannot determine current repo for %r; pass --repo o/r" % spec)
+        pr = parse_pr(spec, default_repo)
+        if pr is None:
+            parser.error("bad PR spec %r (use URL, o/r#N, or N with --repo o/r)" % spec)
+        if pr not in prs:
+            prs.append(pr)
+    handler = {"watch": cmd_watch, "status": cmd_status, "threads": cmd_threads}[cmd]
+    try:
+        return handler(prs, args)
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

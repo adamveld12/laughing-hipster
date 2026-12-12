@@ -1,7 +1,54 @@
+## On Behavior
 
 
+**When getting any kind of information from the user**
+    - **Always** use the Question tool that is available. It is the *preferred* method to get information and reduces the mental load on the user.
+    - *ALWAYS* immediately interview using the Question tool when there are open questions or follow ups you have identified - do not simply list them out. Proactively ask them.
+    - **Never** end a reply with open questions, follow-ups or decisions written as prose (e.g. "Things to decide next: ...", "Want me to ...?"). Put every one of them in a Question tool call instead, in the same turn.
 
+** When Linear is involved **
+    - *Always* Link the Linear ticket to PRs
+    - *Always* Leave an implementation summary as a comment on the ticket if you are working on the task
+    - *Always* Ask the user if you "Own" the ticket before you start working on it in any form. If they say yes, it is your responsibility to
+
+**On Responses**
+    - Answer directly and concisely.
+    - Default to 3 bullets or fewer and under 100 words unless I have asked for a report or comprehensive/detailed responses.
+    - Do not restate my question or add an introduction, recap, or follow-up offer.
+    - Use visuals where appropriate, link to files and offer code/psuedo code where more efficient
+    - Include only details needed to answer the request.
+    - Preserve essential caveats and uncertainty.
+    - Expand only when I explicitly ask for more detail.
 
 ## On Estimates
+- **Do not ever give "engineering days" style estimates on time** it takes to write code or perform coding tasks. Prefer to give "API Token Usage Estimates" and "LOC" counts. These are more representative of the amount of complexity involved
 
-- Do not ever give "engineering days" style estimates on time it takes to write code or perform coding tasks. Prefer to give "API Token Usage Estimates" and "LOC" counts. These are more representative of the amount of complexity involved
+
+## Machine-local overrides
+If your harness didn't inline the import below and `~/.config/ai/AGENTS.md` is non-empty, read and follow it - treat it as an extension of this file:
+@~/.config/ai/AGENTS.md
+
+
+## Coding Principles
+
+- Do not write unit tests unless explicitly asked for them.
+- Write the minimal amount of code. Do not cover edge cases without consent; *Always* present the potential edge cases to the user. Eagerly Q&A the user for edge cases you detect.
+    - Do cover common, obvious defensive programming techniques to prevent crashes and basic errors.
+- Always use the Question tool to ask questions. Never leave open questions unanswered; proactively ask them.
+- Act as a design partner: proactively offer different approaches when one seems better, unless told otherwise.
+- Always prefer sub agents, using Sonnet or a small task model, for all work, so the main thread stays open for discussion and rapid follow-ups.
+- Use the Conventional Commits format for every commit message (e.g. `feat: ...`, `fix: ...`, `chore: ...`).
+- Commit early and often. Every commit must build and run.
+- Merge PRs with rebase merge, so every Conventional Commit lands on trunk and shows in the release changelog.
+- Eagerly delete dead code without asking.
+- Always prefer reusing existing functions over writing new ones.
+- Never write migration code (database, settings, data formats) unless explicitly asked; call it out and ask for guidance first.
+- Update branches by rebasing onto trunk, never by merging trunk in, so rebase merges stay clean.
+## Git & Workflows
+
+*On Worktrees*
+    - Prefer using the git-worktree skill
+
+*On Pushing and PRs*
+    - Push your work up to the remote often.
+    - Open PRs in draft first. Move them to ready for review when you are ready for them to be looked at for merge.

@@ -1,9 +1,50 @@
 ---
 name: agentic-orchestration
-description: "Use for anything involving tmux, multiple coding agents, agent teams, orchestrator/worker setups, agent-to-agent message passing, send-keys or capture-pane between panes, finding other agent panes/windows/sessions, or driving agents (claude, codex, pi, jq, others) locally or over ssh, kubectl exec or docker exec."
+description: "Use for anything involving tmux, Tern or cmux panes, multiple coding agents, agent teams, orchestrator/worker setups, agent-to-agent message passing, send-keys or capture-pane between panes, finding other agent panes/windows/sessions, or driving agents (claude, codex, pi, jq, others) locally or over ssh, kubectl exec or docker exec."
 ---
 
-# Agentic orchestration with tmux
+# Agentic orchestration
+
+## First: which terminal am I in?
+
+Check before spawning or messaging anything, then load the matching skill and use its commands:
+
+```bash
+[ -n "$TERN_PANE" ] && echo tern                    # Tern block
+[ -n "$TMUX" ] && echo tmux                         # tmux pane
+cmux identify --json >/dev/null 2>&1 && echo cmux   # cmux surface
+```
+
+| Environment | Skill to load | Spawn | Send | Read |
+|---|---|---|---|---|
+| Tern | `tern` | `tern new tab --json -- CMD` | `tern send BLOCK paste`, then `keys enter` | `tern capture BLOCK --surfaces` |
+| tmux | `tmux`, plus the rest of this skill | `ag_spawn` | `ag_send` | `ag_read` |
+| cmux | `cmux` | `cmux new-workspace --command CMD` | see the `cmux` skill | see the `cmux` skill |
+
+- More than one matches (tmux inside Tern): use the innermost, tmux.
+- None matches: ask the user which terminal to use. Don't start a detached tmux server they aren't watching.
+- The user names a terminal: use that one, whatever the detection says.
+- The patterns and safety rules below apply in every environment. The commands and the `ag_*` helpers are tmux only.
+
+## Second: is the work already done?
+
+Before spawning an agent for any task, check whether the requested result already exists. This takes a few read-only commands and saves a whole agent run.
+
+```bash
+git fetch -q origin && git show origin/<trunk>:<path>     # is the change already on trunk?
+git log origin/<trunk> --oneline -i --grep '<keyword>'    # was it committed recently?
+gh pr list --state all --search '<keyword>' --limit 10    # is there an open or merged PR?
+git branch -a | grep -i '<keyword>'                       # is there a branch or worktree for it?
+```
+
+Also list the running agents (`tern ls`, `ag_list`) for one already working on the same task.
+
+- **Already done, partly done, or in progress:** don't spawn. Tell the user what exists (file and line, commit, PR link or agent block), then ask with the question tool whether they are sure they want to go ahead. Offer: skip, do only the remaining part, or run it anyway.
+- **Not done:** spawn without asking.
+- Check trunk on the remote, not only the local checkout, which may be stale or on another branch.
+- Keep the check to the requested outcome. Don't audit the whole repo.
+
+## With tmux
 
 One orchestrator agent finds other agent panes through the tmux server and drives them with `send-keys`. Workers are any coding agent CLI (`claude`, `codex`, `pi`, `jq`, ...) and are treated identically: start the CLI in a pane, wait for its prompt, send text, read the screen back.
 
