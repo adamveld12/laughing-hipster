@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Output report</title>
+<style>
+  :root {
+    --bg: #070912; --panel: rgba(255,255,255,.045); --line: rgba(255,255,255,.09);
+    --fg: #eef1ff; --muted: #8b93b5;
+    --c1: #6ee7ff; --c2: #a78bfa; --c3: #34d399; --c4: #fbbf24; --c5: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, sans-serif; }
+  body { background:
+    radial-gradient(900px 500px at 12% -10%, rgba(110,231,255,.13), transparent 60%),
+    radial-gradient(800px 520px at 95% 5%, rgba(167,139,250,.14), transparent 60%),
+    var(--bg); min-height: 100vh; }
+  main { max-width: 1280px; margin: 0 auto; padding: 36px 28px 56px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+  h1 { font-size: 34px; line-height: 1.1; margin: 0; letter-spacing: -.02em; }
+  h1 span { background: linear-gradient(90deg, var(--c1), var(--c2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: var(--muted); margin-top: 6px; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; color: var(--muted); font-size: 13px; }
+  .picker { margin-top: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+  .picker .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .picker .range { font-weight: 600; }
+  .picker .range small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  .weeks { display: flex; gap: 3px; align-items: flex-end; height: 64px; margin-top: 10px; user-select: none; touch-action: none; cursor: ew-resize; }
+  .wk { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end;
+    border: 0; padding: 0; background: transparent; cursor: inherit; font: inherit; color: var(--muted); }
+  .wk i { display: block; border-radius: 4px 4px 0 0; background: rgba(255,255,255,.14); min-height: 3px; }
+  .wk span { display: block; font-size: 10.5px; line-height: 16px; height: 16px; overflow: hidden; white-space: nowrap; border-top: 2px solid transparent; }
+  .wk.on i { background: linear-gradient(180deg, var(--c1), var(--c2)); }
+  .wk.on span { color: var(--fg); border-top-color: var(--c1); }
+  .wk:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 18px 0; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px;
+    position: relative; overflow: hidden; transition: transform .15s ease-out; }
+  .kpi::after { content: ""; position: absolute; inset: auto -30% -70% -30%; height: 120%;
+    background: radial-gradient(closest-side, var(--glow), transparent); opacity: .22; pointer-events: none; }
+  .kpi .n { font-size: 46px; font-weight: 700; letter-spacing: -.03em; line-height: 1; color: var(--glow); font-variant-numeric: tabular-nums; }
+  .kpi .l { margin-top: 8px; font-weight: 600; }
+  .kpi .d { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; min-width: 0; }
+  .card h2 { margin: 0; font-size: 16px; }
+  .card .hint { color: var(--muted); font-size: 13px; margin: 2px 0 8px; }
+  canvas { width: 100%; height: 440px; display: block; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; margin-top: 6px; }
+  .chip { font: inherit; color: var(--fg); cursor: pointer; border-radius: 999px; padding: 5px 12px;
+    border: 1px solid var(--chip); background: color-mix(in srgb, var(--chip) 28%, transparent); transition: background .15s, color .15s; }
+  .chip[aria-pressed="false"] { background: transparent; color: var(--muted); border-color: var(--line); }
+  .chip:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  .chip.plain { --chip: var(--muted); }
+  .row2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+  .bars { margin-top: 10px; display: grid; gap: 7px; }
+  .bar { display: grid; grid-template-columns: 150px 1fr 48px; gap: 10px; align-items: center; font-size: 13px; }
+  .bar .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar .track { height: 10px; border-radius: 6px; background: rgba(255,255,255,.06); overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 6px; }
+  .bar .v { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tip { position: fixed; pointer-events: none; background: #11142a; border: 1px solid var(--line); border-radius: 10px;
+    padding: 7px 10px; font-size: 13px; opacity: 0; transition: opacity .1s; z-index: 5; white-space: nowrap; }
+  .beyond { margin-top: 30px; }
+  .beyond > h2 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+  .beyond > .sub { margin-bottom: 14px; }
+  .cols { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+  .hl { display: grid; gap: 10px; margin-top: 10px; }
+  .hl article { border-left: 3px solid var(--tone); padding: 2px 0 2px 14px; }
+  .hl h3 { margin: 0; font-size: 15px; }
+  .hl p { margin: 3px 0 6px; color: #c9cee6; font-size: 14px; }
+  .tag { display: inline-block; font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin-right: 5px; }
+  .tag.warn { color: var(--c4); border-color: color-mix(in srgb, var(--c4) 45%, transparent); }
+  .quotes { display: grid; gap: 10px; margin-top: 10px; }
+  .quotes blockquote { margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+  .quotes blockquote p { margin: 0 0 6px; font-size: 14.5px; }
+  .quotes blockquote p.q::before { content: "\201C"; color: var(--c2); font-size: 22px; line-height: 0; margin-right: 3px; vertical-align: -6px; }
+  .quotes blockquote p.none { color: var(--muted); }
+  .quotes cite { font-style: normal; color: var(--muted); font-size: 12.5px; }
+  .quotes cite b { color: var(--fg); font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+  .stats div { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .stats b { display: block; font-size: 24px; color: var(--c1); letter-spacing: -.02em; }
+  .stats span { color: var(--muted); font-size: 12.5px; }
+  .todo { margin: 10px 0 0; padding-left: 18px; color: #c9cee6; font-size: 14px; }
+  .todo li { margin: 3px 0; }
+  .empty { color: var(--muted); font-size: 13.5px; margin-top: 10px; }
+  footer { color: var(--muted); font-size: 12.5px; margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
+  footer li { margin: 3px 0; }
+  @media (max-width: 980px) { .kpis { grid-template-columns: repeat(2, 1fr); } .grid, .row2, .cols { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Output report: <span id="who"></span></h1>
+      <div class="sub">Sources: GitHub, Linear, Slack, meeting notes and the calendar.</div>
+    </div>
+    <div class="pill">Drag either chart to rotate it</div>
+  </header>
+
+  <section class="picker">
+    <div class="top">
+      <div class="range" id="rangeLabel"></div>
+      <div class="legend">
+        <button class="chip plain" type="button" id="latest" aria-pressed="false">Latest week</button>
+        <button class="chip plain" type="button" id="all" aria-pressed="false">All weeks</button>
+      </div>
+    </div>
+    <div class="weeks" id="weeks" role="group" aria-label="Weeks. Click one week, or drag across several."></div>
+  </section>
+
+  <section class="kpis">
+    <div class="kpi" style="--glow: var(--c1)"><div class="n" id="kMerged">0</div><div class="l">PRs merged</div><div class="d" id="kMergedD"></div></div>
+    <div class="kpi" style="--glow: var(--c3)"><div class="n" id="kTickets">0</div><div class="l">Tickets resolved</div><div class="d" id="kTicketsD"></div></div>
+    <div class="kpi" style="--glow: var(--c2)"><div class="n" id="kPeople">0</div><div class="l">People worked with</div><div class="d" id="kPeopleD"></div></div>
+    <div class="kpi" style="--glow: var(--c4)"><div class="n" id="kReviews">0</div><div class="l">PRs reviewed</div><div class="d" id="kReviewsD"></div></div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2 id="cityTitle">Output per day</h2>
+      <div class="hint">Bar height is the count. Hover a bar for the number. Click a series below to hide or show it.</div>
+      <canvas id="city"></canvas>
+      <div class="legend" id="cityLegend"></div>
+    </div>
+    <div class="card">
+      <h2>People worked with</h2>
+      <div class="hint">Signal is how many ways you worked with someone: multi-turn Slack conversations, GitHub reviews and small meetings. People with all three sit closest to the center; each way removed moves them out a ring. Click a way below to leave it out. Hover a node for details.</div>
+      <canvas id="people"></canvas>
+      <div class="legend" id="peopleLegend"></div>
+    </div>
+  </section>
+
+  <section class="row2">
+    <div class="card"><h2>PRs merged by repo</h2><div class="bars" id="repos"></div></div>
+    <div class="card"><h2>Tickets resolved by project</h2><div class="bars" id="projects"></div></div>
+    <div class="card"><h2>Other numbers</h2><div class="bars" id="misc"></div><div class="hint" style="margin:6px 0 0">Bars in this panel use a log scale.</div></div>
+  </section>
+
+  <section class="beyond">
+    <h2>Beyond the numbers</h2>
+    <div class="sub">What the counts above do not show, from Slack, meeting notes and the calendar.</div>
+    <div class="cols">
+      <div class="card"><h2>Highlights</h2><div class="hl" id="highlights"></div></div>
+      <div class="card"><h2>Kudos</h2><div class="hint">Quoted as written. Text from direct messages is not stored.</div><div class="quotes" id="kudos"></div></div>
+    </div>
+    <div class="card" style="margin-top: 14px">
+      <h2>Meetings and commitments</h2>
+      <div class="stats" id="meetStats"></div>
+      <div class="hint" style="margin-top: 14px">Commitments you made in meetings</div>
+      <ul class="todo" id="commitments"></ul>
+    </div>
+  </section>
+
+  <footer>
+    <ul>
+      <li id="fnData"></li>
+      <li>PRs: "merged" counts PRs merged in the selected weeks, including ones opened earlier; "opened" counts PRs created in them.</li>
+      <li>Tickets: Linear issues assigned to you and completed in the selected weeks.</li>
+      <li>Hours to first review: for PRs opened in the selected weeks that a person other than you reviewed, the time from opening to the first such review. Hours to merge: for PRs opened in the selected weeks and merged, the time from opening to merge.</li>
+      <li>People: humans who posted in Slack threads and DMs you posted in, who reviewed your PRs, whose PRs you reviewed, or who were in a meeting of at most 8 people with you. Bots are excluded. Slack counts come from Glean's index and may be incomplete.</li>
+      <li>Signal: a Slack conversation is a thread where, on one day, the speaker changed between you and that person at least twice. GitHub counts reviews in either direction. Meetings count only those with at most 8 attendees. A person's ring is the number of these three they have in the selected weeks.</li>
+      <li>Highlights tagged "AI notes" rest on an AI summary of a meeting and have not been checked against the transcript. Kudos are included only when the thread shows they were aimed at you or a team you were on.</li>
+      <li>Meetings: calendar events with at least one other attendee that you did not decline.</li>
+    </ul>
+  </footer>
+</main>
+<div class="tip" id="tip"></div>
+
+<script src="data.js"></script>
+<script>
+const P = window.PERF;
+if (!P) {
+  document.querySelector("main").innerHTML = "<h1>No data</h1><p class='sub'>data.js is missing. Run the build script for this report folder.</p>";
+  throw new Error("data.js is missing");
+}
+const ME = P.person.split(" ")[0];
+const WK = P ? P.weeks : [], N = WK.length;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const rgb = (c, k = 1, a = 1) => `rgba(${c.map(x => Math.round(Math.min(255, x * k))).join(",")},${a})`;
+const fmt = n => Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 1 });
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const md = iso => `${MONTHS[+iso.slice(5, 7) - 1]} ${+iso.slice(8)}`;
+
+// ---- Aggregation. Additive numbers use prefix sums, so a range costs two lookups per number.
+const SCALARS = ["opened", "merged", "resolved", "created", "revHuman", "revBot", "add", "del", "files", "slackSent", "threads", "meetings", "meetHours", "organized"];
+const PRE = {};
+for (const k of SCALARS) { const a = new Float64Array(N + 1); for (let i = 0; i < N; i++) a[i + 1] = a[i] + (WK[i][k] || 0); PRE[k] = a; }
+const mergeCounts = (a, b, key) => { const m = new Map(); for (let i = a; i <= b; i++) for (const k in WK[i][key]) m.set(k, (m.get(k) || 0) + WK[i][key][k]);
+  return [...m].sort((x, y) => y[1] - x[1]); };
+const mean = xs => xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null;
+const median = xs => xs.length ? xs[xs.length >> 1] : null;
+const VIEWS = new Map(); // one aggregate per range, computed once
+function view(a, b) {
+  const key = a * 1000 + b; let v = VIEWS.get(key); if (v) return v;
+  v = { a, b }; for (const k of SCALARS) v[k] = PRE[k][b + 1] - PRE[k][a];
+  v.repos = mergeCounts(a, b, "repos"); v.projects = mergeCounts(a, b, "projects");
+  const people = new Map(), inv = new Set(), mergeH = [], reviewH = [];
+  v.highlights = []; v.kudos = []; v.commitments = [];
+  for (let i = a; i <= b; i++) { const w = WK[i];
+    for (const n in w.people) { const p = people.get(n) || [n, 0, 0, 0, 0, 0], q = w.people[n]; for (let k = 0; k < 5; k++) p[k + 1] += q[k] || 0; people.set(n, p); }
+    for (const e of w.invitees) inv.add(e);
+    for (const h of w.mergeH) mergeH.push(h); for (const h of w.reviewH) reviewH.push(h);
+    v.highlights.push(...w.highlights); v.kudos.push(...w.kudos); v.commitments.push(...w.commitments); }
+  const newest = (x, y) => x.date < y.date ? 1 : -1;
+  v.highlights.sort(newest); v.kudos.sort(newest); v.commitments.sort(newest);
+  v.people = [...people.values()]; // name, slack messages, reviews of my PRs, my reviews of theirs, multi-turn conversations, small meetings
+  v.invitees = inv.size; mergeH.sort((x, y) => x - y);
+  v.meanMerge = mean(mergeH); v.medianMerge = median(mergeH); v.meanReview = mean(reviewH); v.reviewed = reviewH.length;
+  // Bars: one per day for up to two weeks, one per week beyond that.
+  v.labels = []; v.cols = [];
+  if (b - a < 2) { for (let i = a; i <= b; i++) WK[i].days.forEach((d, j) => { const date = addDays(WK[i].start, j);
+    if (date >= P.since && date <= P.until) { v.labels.push(`${DOW[j]} ${+date.slice(8)}`); v.cols.push(d); } }); v.unit = "day"; }
+  else { for (let i = a; i <= b; i++) { const w = WK[i]; v.labels.push(md(w.start)); v.cols.push([w.opened, w.merged, w.resolved, w.slackSent]); } v.unit = "week"; }
+  VIEWS.set(key, v); return v;
+}
+
+const tip = $("tip");
+const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 14 + "px"; };
+const hideTip = () => { tip.style.opacity = 0; };
+
+// ---- A canvas with drag-to-rotate state and a perspective projection.
+function scene(id, yaw, pitch, dist, zoom, horizon) {
+  const cv = $(id), ctx = cv.getContext("2d");
+  const s = { cv, ctx, yaw, pitch, dist, w: 0, h: 0, drag: false, spin: true, mouse: null, touched: 0 };
+  const fit = () => { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+    s.w = r.width; s.h = r.height; cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
+  fit(); addEventListener("resize", fit);
+  let px = 0, py = 0;
+  cv.addEventListener("pointerdown", e => { s.drag = true; s.spin = false; s.touched = performance.now(); px = e.clientX; py = e.clientY; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointerup", () => { s.drag = false; s.touched = performance.now(); });
+  cv.addEventListener("pointermove", e => {
+    const r = cv.getBoundingClientRect(); s.mouse = { x: e.clientX - r.left, y: e.clientY - r.top, e };
+    if (!s.spin) s.touched = performance.now(); // hovering a stopped chart keeps it still
+    if (!s.drag) return;
+    s.yaw += (e.clientX - px) * .008; s.pitch = Math.max(-1.3, Math.min(1.3, s.pitch + (e.clientY - py) * .006)); px = e.clientX; py = e.clientY;
+  });
+  cv.addEventListener("pointerleave", () => { s.mouse = null; hideTip(); });
+  // Camera terms are computed once per frame by aim(), not once per projected point.
+  let cy = 1, sy = 0, cp = 1, sp = 0, f = 1, cx = 0, cz = 0;
+  s.aim = () => { cy = Math.cos(s.yaw); sy = Math.sin(s.yaw); cp = Math.cos(s.pitch); sp = Math.sin(s.pitch);
+    f = Math.min(s.w * .82, s.h * 1.25) * zoom; cx = s.w / 2; cz = s.h * horizon; };
+  s.project = (x, y, z) => {
+    const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, z2 = y * sp + z1 * cp + s.dist, k = f / z2;
+    return { x: cx + x1 * k, y: cz - (y * cp - z1 * sp) * k, z: z2 };
+  };
+  return s;
+}
+
+// Filled chips that toggle a dimension. The last selected chip cannot be turned off.
+function chips(id, items, onChange) {
+  const el = $(id);
+  const render = () => { el.innerHTML = items.map((s, i) =>
+    `<button class="chip" type="button" data-i="${i}" aria-pressed="${s.on !== false}" style="--chip:${rgb(s.color)}">${s.name}</button>`).join(""); };
+  el.addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return;
+    const s = items[+b.dataset.i], on = s.on !== false;
+    if (on && items.filter(x => x.on !== false).length === 1) return;
+    s.on = !on; render(); onChange(); });
+  render();
+}
+
+let V = null; // the aggregate being shown
+
+// ---- Chart 1: bars on a time x series grid. `col` is the index into each bar column.
+const SERIES = [
+  { name: "Slack messages",   col: 3, color: [251, 191, 36] },
+  { name: "PRs opened",       col: 0, color: [167, 139, 250] },
+  { name: "PRs merged",       col: 1, color: [110, 231, 255] },
+  { name: "Tickets resolved", col: 2, color: [52, 211, 153] },
+];
+const city = scene("city", -.62, .5, 4.2, 1.5, .66);
+const SPAN = 2.88, CELLZ = .36, HMAX = 1.25;
+let ROWS = [], NX = 0, CELLX = 0, OX = 0, OZ = 0, MAXV = 1, HEIGHTS = new Float32Array(0);
+function layoutCity() {
+  ROWS = SERIES.filter(s => s.on !== false); NX = V.cols.length; CELLX = SPAN / Math.max(NX, 4); OX = -(NX * CELLX) / 2; OZ = -(ROWS.length * CELLZ) / 2;
+  MAXV = 1; for (const c of V.cols) for (const r of ROWS) if (c[r.col] > MAXV) MAXV = c[r.col];
+  if (HEIGHTS.length !== NX * ROWS.length) HEIGHTS = new Float32Array(NX * ROWS.length); // bars ease toward their new height
+}
+// Opposite faces of a box, with a shade. Only the one nearer the camera in each pair is visible, so three fills per box.
+const PAIRS = [[[0, 1, 2, 3, .55], [4, 5, 6, 7, 1]], [[0, 1, 5, 4, .72], [3, 2, 6, 7, .72]], [[0, 3, 7, 4, .62], [1, 2, 6, 5, .62]]];
+const depth = (Q, f) => Q[f[0]].z + Q[f[1]].z + Q[f[2]].z + Q[f[3]].z;
+function drawCity() {
+  const { ctx, w, h, project } = city, NZ = ROWS.length, gapX = Math.min(.1, CELLX * .28), dpr = devicePixelRatio || 1, outline = NX <= 24;
+  city.aim();
+  ctx.clearRect(0, 0, w, h);
+  ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,.07)";
+  for (let i = 0; i <= NX; i++) { const a = project(OX + i * CELLX, 0, OZ), b = project(OX + i * CELLX, 0, -OZ); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  for (let j = 0; j <= NZ; j++) { const a = project(OX, 0, OZ + j * CELLZ), b = project(-OX, 0, OZ + j * CELLZ); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  const boxes = [];
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const s = ROWS[j], v = V.cols[i][s.col], k = j * NX + i;
+    HEIGHTS[k] += (v / MAXV * HMAX - HEIGHTS[k]) * .22;
+    const x0 = OX + i * CELLX + gapX / 2, x1 = x0 + CELLX - gapX, z0 = OZ + j * CELLZ + .05, z1 = z0 + CELLZ - .1, y1 = Math.max(.012, HEIGHTS[k]);
+    const Q = [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]].map(p => project(p[0], p[1], p[2]));
+    boxes.push({ Q, s, v, i, depth: project((x0 + x1) / 2, y1 / 2, (z0 + z1) / 2).z });
+  }
+  boxes.sort((a, b) => b.depth - a.depth);
+  let hit = null;
+  for (const b of boxes) {
+    for (const pair of PAIRS) {
+      const f = depth(b.Q, pair[0]) < depth(b.Q, pair[1]) ? pair[0] : pair[1];
+      ctx.beginPath(); ctx.moveTo(b.Q[f[0]].x, b.Q[f[0]].y); for (let n = 1; n < 4; n++) ctx.lineTo(b.Q[f[n]].x, b.Q[f[n]].y); ctx.closePath();
+      ctx.fillStyle = rgb(b.s.color, f[4] * (b.v ? 1 : .45), b.v ? .95 : .35); ctx.fill();
+      if (outline) { ctx.strokeStyle = "rgba(7,9,18,.55)"; ctx.stroke(); }
+      if (city.mouse && ctx.isPointInPath(city.mouse.x * dpr, city.mouse.y * dpr)) hit = b;
+    }
+  }
+  ctx.fillStyle = "#8b93b5"; ctx.font = "12px ui-sans-serif, system-ui"; ctx.textAlign = "center";
+  const every = Math.ceil(NX / 12);
+  V.labels.forEach((d, i) => { if (i % every) return; const p = project(OX + (i + .5) * CELLX, 0, -OZ + .16); ctx.fillText(d, p.x, p.y + 4); });
+  if (hit && !city.drag) showTip(city.mouse.e, `<b>${fmt(hit.v)}</b> ${hit.s.name.toLowerCase()}, ${V.unit === "day" ? "on" : "week of"} ${V.labels[hit.i]}`); else if (city.mouse) hideTip();
+}
+
+// ---- Chart 2: people on rings around the center node; the ring is the signal level.
+// The ways of working with someone. A person's signal is how many of the selected ways they have.
+const KINDS = [
+  { name: "Slack conversations", color: [139, 147, 181], count: p => p[4] },
+  { name: "GitHub reviews", color: [139, 147, 181], count: p => p[2] + p[3] },
+  { name: "Meetings", color: [139, 147, 181], count: p => p[5] },
+];
+// Ring per signal level, outermost first: Slack messages only, then one, two and all three ways.
+const TIERS = [
+  { label: "messages only", color: [110, 116, 140], rad: 1.2 },
+  { label: "one way", color: [80, 160, 205], rad: 1.0 },
+  { label: "two ways", color: [167, 139, 250], rad: .74 },
+  { label: "all three", color: [255, 226, 150], rad: .46 },
+];
+const ppl = scene("people", 0, .25, 3.4, 1.5, .47);
+let NODES = [], WMAX = 1, HIDDEN = 0;
+const MAX_NODES = 80; // the chart stays readable and fast; the KPI still counts everyone
+// One pre-rendered shaded ball per color, scaled with drawImage instead of a gradient per node per frame.
+const SPRITES = new Map();
+function sprite(color) {
+  let s = SPRITES.get(color); if (s) return s;
+  s = document.createElement("canvas"); s.width = s.height = 64;
+  const g = s.getContext("2d"), grad = g.createRadialGradient(22, 22, 3, 32, 32, 32);
+  grad.addColorStop(0, rgb(color, 1.35)); grad.addColorStop(1, rgb(color, .5));
+  g.fillStyle = grad; g.beginPath(); g.arc(32, 32, 32, 0, 7); g.fill();
+  SPRITES.set(color, s); return s;
+}
+const signal = (p, kinds) => { let t = 0; for (const k of kinds) if (k.count(p) > 0) t++; return t; };
+function layoutPeople() {
+  const on = KINDS.filter(k => k.on !== false), slackOn = KINDS[0].on !== false;
+  const volume = p => { let w = 0; for (const k of on) w += k.count(p); return w + (slackOn ? p[1] * .1 : 0); };
+  const all = V.people.map(p => ({ p, tier: signal(p, on), vol: volume(p) })).filter(x => x.tier > 0 || (slackOn && x.p[1] > 0))
+    .sort((x, y) => y.tier - x.tier || y.vol - x.vol), list = all.slice(0, MAX_NODES);
+  HIDDEN = all.length - list.length;
+  WMAX = 1; for (const x of list) WMAX = Math.max(WMAX, x.vol);
+  const size = [0, 0, 0, 0], seen = [0, 0, 0, 0];
+  for (const x of list) size[x.tier]++;
+  NODES = list.map(x => {
+    const p = x.p, t = TIERS[x.tier], n = size[x.tier], i = seen[x.tier]++; // spread each ring's people evenly over its own sphere
+    const y = 1 - (i + .5) * 2 / n, r = Math.sqrt(1 - y * y), a = i * Math.PI * (3 - Math.sqrt(5)) + x.tier;
+    return { name: p[0], msgs: p[1], revIn: p[2], revOut: p[3], convos: p[4], meets: p[5], tier: x.tier, of: on.length,
+      w: 3 + 3.5 * x.tier + 8 * Math.sqrt(x.vol / WMAX), x: Math.cos(a) * r * t.rad, y: y * t.rad * .82, z: Math.sin(a) * r * t.rad, kind: t.color };
+  });
+}
+function drawPeople() {
+  const { ctx, w, h, project } = ppl;
+  ppl.aim();
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = "12px ui-sans-serif, system-ui"; ctx.textAlign = "left";
+  let lx = 0; for (let t = 3; t >= 0; t--) { const T = TIERS[t]; ctx.fillStyle = rgb(T.color); ctx.beginPath(); ctx.arc(lx + 5, 9, 5, 0, 7); ctx.fill();
+    ctx.fillStyle = "#8b93b5"; ctx.fillText(T.label, lx + 14, 13); lx += 22 + ctx.measureText(T.label).width; }
+  if (HIDDEN) { ctx.fillStyle = "#8b93b5"; ctx.fillText(`Showing the ${MAX_NODES} people with the strongest signal; ${HIDDEN} more are counted above.`, 0, h - 6); }
+  const c = project(0, 0, 0), pts = NODES.map(n => ({ n, p: project(n.x, n.y, n.z) })).sort((a, b) => b.p.z - a.p.z);
+  let hit = null;
+  const node = ({ n, p }) => {
+    const k = 3.4 / p.z, r = n.w * k, near = Math.max(.25, Math.min(1, 1.9 - p.z / 2.2));
+    ctx.strokeStyle = rgb(n.kind, 1, (.05 + .11 * n.tier) * near); ctx.lineWidth = .6 + .7 * n.tier;
+    ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    ctx.globalAlpha = near; ctx.drawImage(sprite(n.kind), p.x - r, p.y - r, r * 2, r * 2); ctx.globalAlpha = 1;
+    ctx.fillStyle = `rgba(238,241,255,${.3 + .7 * near})`; ctx.font = `${Math.round(10 + 3 * near)}px ui-sans-serif, system-ui`; ctx.textAlign = "center";
+    if (n.tier >= 2 || p.z < c.z - .45) ctx.fillText(n.name, p.x, p.y + r + 13);
+    if (ppl.mouse && Math.hypot(ppl.mouse.x - p.x, ppl.mouse.y - p.y) < r + 4) hit = n;
+  };
+  for (const q of pts) if (q.p.z >= c.z) node(q);
+  const g = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, 34);
+  g.addColorStop(0, "#fff"); g.addColorStop(.35, "rgba(110,231,255,.9)"); g.addColorStop(1, "rgba(110,231,255,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, 34, 0, 7); ctx.fill();
+  ctx.fillStyle = "#070912"; ctx.font = "600 12px ui-sans-serif, system-ui"; ctx.textAlign = "center"; ctx.fillText(ME, c.x, c.y + 4);
+  for (const q of pts) if (q.p.z < c.z) node(q);
+  if (hit && !ppl.drag) showTip(ppl.mouse.e, `<b>${esc(hit.name)}</b> · signal ${hit.tier} of ${hit.of}<br>${hit.convos} multi-turn Slack conversations (${hit.msgs} messages)<br>${hit.revIn} reviews of your PRs, ${hit.revOut} of their PRs reviewed by you<br>${hit.meets} meetings of 8 people or fewer`);
+  else if (ppl.mouse) hideTip();
+}
+
+// ---- Everything that is not a canvas. Runs once per animation frame at most.
+const TONES = ["var(--c2)", "var(--c1)", "var(--c3)", "var(--c4)", "var(--c5)"];
+const bars = (id, rows, color, log) => { const max = Math.max(1, ...rows.map(r => r[1]));
+  $(id).innerHTML = rows.length ? rows.map(([n, v]) => { const w = log ? Math.max(4, Math.log10(v + 1) / Math.log10(max + 1) * 100) : v / max * 100;
+    return `<div class="bar"><div class="name" title="${esc(n)}">${esc(n)}</div><div class="track"><div class="fill" style="width:${w}%;background:${color}"></div></div><div class="v">${fmt(v)}</div></div>`; }).join("")
+    : '<div class="empty">Nothing in the selected weeks.</div>'; };
+function render() {
+  V = view(A, B);
+  const first = WK[A].start, last = addDays(WK[B].start, 6), n = B - A + 1;
+  $("rangeLabel").innerHTML = `${md(first)}${first.slice(0, 4) === last.slice(0, 4) ? "" : ", " + first.slice(0, 4)} to ${md(last)}, ${last.slice(0, 4)}<small>${n === 1 ? WK[A].id : n + " weeks"}</small>`;
+  document.querySelectorAll(".wk").forEach((el, i) => el.classList.toggle("on", i >= A && i <= B));
+  $("latest").setAttribute("aria-pressed", A === N - 1 && B === N - 1); $("all").setAttribute("aria-pressed", A === 0 && B === N - 1 && N > 1);
+  const tiers = [0, 0, 0, 0]; for (const p of V.people) tiers[signal(p, KINDS)]++;
+  $("kMerged").textContent = fmt(V.merged); $("kMergedD").textContent = `${fmt(V.opened)} opened across ${V.repos.length} repos`;
+  $("kTickets").textContent = fmt(V.resolved); $("kTicketsD").textContent = `across ${V.projects.filter(p => p[0] !== "No project").length} Linear projects`;
+  $("kPeople").textContent = fmt(V.people.length); $("kPeopleD").textContent = `${tiers[3]} across Slack, GitHub and meetings; ${tiers[2]} across two`;
+  $("kReviews").textContent = fmt(V.revHuman + V.revBot); $("kReviewsD").textContent = `${fmt(V.revHuman)} from teammates, ${fmt(V.revBot)} from bots`;
+  $("cityTitle").textContent = V.unit === "day" ? "Output per day" : "Output per week";
+  bars("repos", V.repos, "var(--c1)"); bars("projects", V.projects, "var(--c3)");
+  bars("misc", [["Lines added", V.add], ["Lines removed", V.del], ["Files changed", V.files], ["Tickets created", V.created],
+    ["Slack messages sent", V.slackSent], ["Slack threads and DMs", V.threads],
+    ...(V.meanReview == null ? [] : [["Mean hours to first review", V.meanReview]]),
+    ...(V.meanMerge == null ? [] : [["Mean hours to merge", V.meanMerge], ["Median hours to merge", V.medianMerge]])], "var(--c2)", true);
+  $("highlights").innerHTML = V.highlights.length ? V.highlights.map((h, i) =>
+    `<article style="--tone:${TONES[i % TONES.length]}"><h3>${esc(h.title)}</h3><p>${esc(h.body)}</p><span class="tag">${md(h.date)}</span>${(h.sources || []).map(s => `<span class="tag${s === "AI notes" ? " warn" : ""}">${esc(s)}</span>`).join("")}</article>`).join("")
+    : '<div class="empty">No highlights recorded for the selected weeks.</div>';
+  $("kudos").innerHTML = V.kudos.length ? V.kudos.map(k =>
+    `<blockquote>${k.text ? `<p class="q">${esc(k.text)}</p>` : `<p class="none">Praise in a direct message${k.about ? ", about: " + esc(k.about) : ""}</p>`}<cite><b>${esc(k.who)}</b> · ${md(k.date)} · ${esc(k.where)}</cite></blockquote>`).join("")
+    : '<div class="empty">No kudos recorded for the selected weeks.</div>';
+  $("meetStats").innerHTML = [[fmt(V.meetings), "meetings attended"], [fmt(V.meetHours), "hours in meetings"], [fmt(V.organized), "meetings you organized"], [fmt(V.invitees), "distinct invitees"]]
+    .map(([x, l]) => `<div><b>${x}</b><span>${l}</span></div>`).join("");
+  $("commitments").innerHTML = V.commitments.map(c => `<li>${esc(c.text)} <span class="tag">${esc(c.meeting || "")}, ${md(c.date)}</span></li>`).join("") || '<li class="empty" style="list-style:none">None recorded.</li>';
+  layoutCity(); layoutPeople();
+}
+
+// ---- Week picker: click a week, or drag across several. Changes are coalesced into one render per frame.
+let A = Math.max(0, N - 1), B = A, queued = false;
+function setRange(a, b) {
+  a = Math.max(0, Math.min(N - 1, a)); b = Math.max(0, Math.min(N - 1, b)); if (a > b) [a, b] = [b, a];
+  if (a === A && b === B) return;
+  A = a; B = b; if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; render(); }); }
+}
+if (P) {
+  $("who").textContent = P.person; document.title = `${P.person}: output report`;
+  $("fnData").textContent = `Data covers ${md(P.since)} to ${md(P.until)}, ${P.until.slice(0, 4)}, in ${N} week${N === 1 ? "" : "s"} (Monday to Sunday). Built ${P.generated.slice(0, 10)}.`;
+  const peak = Math.max(1, ...WK.map(w => w.merged + w.resolved));
+  const strip = $("weeks");
+  strip.innerHTML = WK.map((w, i) => `<button class="wk" type="button" data-i="${i}" title="${w.id}: ${w.merged} PRs merged, ${w.resolved} tickets resolved"><i style="height:${Math.round((w.merged + w.resolved) / peak * 44)}px"></i><span>${N > 26 && i % 4 ? "" : md(w.start)}</span></button>`).join("");
+  let anchor = -1;
+  const weekAt = e => { const r = strip.getBoundingClientRect(); return Math.max(0, Math.min(N - 1, Math.floor((e.clientX - r.left) / r.width * N))); };
+  strip.addEventListener("pointerdown", e => { anchor = weekAt(e); strip.setPointerCapture(e.pointerId); setRange(anchor, anchor); });
+  strip.addEventListener("pointermove", e => { if (anchor >= 0) setRange(anchor, weekAt(e)); });
+  strip.addEventListener("pointerup", () => { anchor = -1; });
+  strip.addEventListener("keydown", e => { const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0; if (!d) return;
+    e.preventDefault(); e.shiftKey ? setRange(A, B + d) : setRange(A + d, A + d); });
+  $("latest").addEventListener("click", () => setRange(N - 1, N - 1));
+  $("all").addEventListener("click", () => setRange(0, N - 1));
+  chips("cityLegend", SERIES, layoutCity); chips("peopleLegend", KINDS, layoutPeople);
+  document.querySelectorAll(".kpi").forEach(k => {
+    k.addEventListener("pointermove", e => { const r = k.getBoundingClientRect();
+      k.style.transform = `perspective(700px) rotateX(${((e.clientY - r.top) / r.height - .5) * -10}deg) rotateY(${((e.clientX - r.left) / r.width - .5) * 12}deg)`; });
+    k.addEventListener("pointerleave", () => { k.style.transform = ""; });
+  });
+  render();
+  const IDLE_MS = 15000; // a chart you dragged starts rotating again after this long untouched
+  (function frame(now) {
+    for (const s of [city, ppl]) if (!s.spin && !s.drag && now - s.touched > IDLE_MS) s.spin = true;
+    if (city.spin) city.yaw += .0016; if (ppl.spin) ppl.yaw += .0035; drawCity(); drawPeople(); requestAnimationFrame(frame);
+  })(performance.now());
+}
+</script>
+</body>
+</html>
