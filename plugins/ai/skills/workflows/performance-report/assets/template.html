@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Output report</title>
+<link rel="stylesheet" href="report.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Output report: <span id="who"></span></h1>
+      <div class="sub">Sources: GitHub, Linear, Slack, meeting notes and the calendar.</div>
+    </div>
+    <div class="pill">Drag either chart to rotate it</div>
+  </header>
+
+  <section class="picker">
+    <div class="top">
+      <div class="range" id="rangeLabel"></div>
+      <div class="legend">
+        <button class="chip plain" type="button" id="latest" aria-pressed="false">Latest week</button>
+        <button class="chip plain" type="button" id="all" aria-pressed="false">All weeks</button>
+      </div>
+    </div>
+    <div class="weeks" id="weeks" role="group" aria-label="Weeks. Click one week, or drag across several."></div>
+  </section>
+
+  <section class="kpis">
+    <div class="kpi glow-1"><div class="n" id="kMerged">0</div><div class="l">PRs merged</div><div class="d" id="kMergedD"></div></div>
+    <div class="kpi glow-3"><div class="n" id="kTickets">0</div><div class="l">Tickets resolved</div><div class="d" id="kTicketsD"></div></div>
+    <div class="kpi glow-2"><div class="n" id="kPeople">0</div><div class="l">People worked with</div><div class="d" id="kPeopleD"></div></div>
+    <div class="kpi glow-4"><div class="n" id="kReviews">0</div><div class="l">PRs reviewed</div><div class="d" id="kReviewsD"></div></div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2 id="cityTitle">Output per day</h2>
+      <div class="hint">Bar height is the count. Hover a bar for the number. Click a series below to hide or show it.</div>
+      <canvas id="city"></canvas>
+      <div class="legend" id="cityLegend"></div>
+    </div>
+    <div class="card">
+      <h2>People worked with</h2>
+      <div class="hint">Signal is how many ways you worked with someone: multi-turn Slack conversations, GitHub reviews and small meetings. People with all three sit closest to the center; each way removed moves them out a ring. Click a way below to leave it out. Hover a node for details.</div>
+      <canvas id="people"></canvas>
+      <div class="legend" id="peopleLegend"></div>
+    </div>
+  </section>
+
+  <section class="row2">
+    <div class="card"><h2>PRs merged by repo</h2><div class="bars" id="repos"></div></div>
+    <div class="card"><h2>Tickets resolved by project</h2><div class="bars" id="projects"></div></div>
+    <div class="card"><h2>Other numbers</h2><div class="bars" id="misc"></div><div class="hint note">Bars in this panel use a log scale.</div></div>
+  </section>
+
+  <section class="beyond">
+    <h2>Beyond the numbers</h2>
+    <div class="sub">What the counts above do not show, from Slack, meeting notes and the calendar.</div>
+    <div class="cols">
+      <div class="card"><h2>Highlights</h2><div class="hl" id="highlights"></div></div>
+      <div class="card"><h2>Kudos</h2><div class="hint">Quoted as written. Text from direct messages is not stored.</div><div class="quotes" id="kudos"></div></div>
+    </div>
+    <div class="card below">
+      <h2>Meetings and commitments</h2>
+      <div class="stats" id="meetStats"></div>
+      <div class="hint below">Commitments you made in meetings</div>
+      <ul class="todo" id="commitments"></ul>
+    </div>
+  </section>
+
+  <footer>
+    <ul>
+      <li id="fnData"></li>
+      <li>PRs: "merged" counts PRs merged in the selected weeks, including ones opened earlier; "opened" counts PRs created in them.</li>
+      <li>Tickets: Linear issues assigned to you and completed in the selected weeks.</li>
+      <li>Hours to first review: for PRs opened in the selected weeks that a person other than you reviewed, the time from opening to the first such review. Hours to merge: for PRs opened in the selected weeks and merged, the time from opening to merge.</li>
+      <li>People: humans who posted in Slack threads and DMs you posted in, who reviewed your PRs, whose PRs you reviewed, or who were in a meeting of at most 8 people with you. Bots are excluded. Slack counts come from Glean's index and may be incomplete.</li>
+      <li>Signal: a Slack conversation is a thread where, on one day, the speaker changed between you and that person at least twice. GitHub counts reviews in either direction. Meetings count only those with at most 8 attendees. A person's ring is the number of these three they have in the selected weeks.</li>
+      <li>Highlights tagged "AI notes" rest on an AI summary of a meeting and have not been checked against the transcript. Kudos are included only when the thread shows they were aimed at you or a team you were on.</li>
+      <li>Meetings: calendar events with at least one other attendee that you did not decline.</li>
+    </ul>
+  </footer>
+</main>
+<div class="tip" id="tip"></div>
+
+<script src="data.js"></script>
+<script src="report.js"></script>
+</body>
+</html>
