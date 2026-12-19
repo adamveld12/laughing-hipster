@@ -12,7 +12,9 @@ A report is a folder that grows by one window of data each time this skill runs:
   data/*.jsonl     facts, one row each, replaced by id (source of truth)
   data/meta.json   person, login, bots, name aliases, collected windows
   data.js          per-week rollups, generated; the only data the page loads
-  index.html       the page, a copy of assets/template.html; holds no data
+  index.html       the page markup, a copy of assets/template.html; holds no data
+  report.css       the page's styles, a copy of assets/report.css
+  report.js        the page's code, a copy of assets/report.js
   perf.db          optional SQLite copy of the facts
 ```
 
@@ -162,7 +164,16 @@ node $S/build.mjs --dir <report>
 
 ## 3. The page
 
-Copy `assets/template.html` to `<report>/index.html` when the report is new, or when the template is newer than the copy. The page holds no data and needs no edits per week. It opens from `file://` by double-click, because `data.js` is loaded with a script tag (browsers block `fetch` of local files).
+Copy `assets/template.html` to `<report>/index.html`, and `assets/report.css` and `assets/report.js` beside it, when the report is new or when the assets are newer than the copies. The page holds no data and needs no edits per week. It opens from `file://` by double-click, because `data.js` is loaded with a script tag (browsers block `fetch` of local files).
+
+### Content Security Policy
+
+The page runs under `default-src 'self'` with no `'unsafe-inline'`, so it can be deployed behind a strict policy. Keep it that way:
+
+- **No inline styles or scripts.** No `<style>` block, no inline `<script>`, and no `style="…"` attribute, in `template.html` or in any HTML string that `report.js` assigns to `innerHTML`.
+- **Fixed variants are classes** in `report.css` (`glow-1`…`glow-4`, `tone-0`…`tone-4`, `fill-1`…`fill-3`).
+- **Computed values are set through the DOM** after the elements exist: `el.style.width = …` or `el.style.setProperty("--chip", …)`. The policy allows these; it blocks only style attributes in markup.
+- **Deployment needs** `script-src 'self'` for `report.js` and `data.js`, and `style-src 'self'` for `report.css`. Nothing is loaded from another origin.
 
 ### Architecture and performance rules
 
@@ -206,6 +217,7 @@ Tables: `prs`, `reviews` (`direction` is `received` or `given`), `tickets` (`ass
 - `ingest.mjs` row counts look right for the window, and running it a second time does not change the totals.
 - Open `index.html` in a real browser: the picker shows the new week, the KPI numbers match the facts (spot-check one with `jq` or SQLite), both charts fit inside their cards, chips filter, and dragging across weeks updates the page without stalls.
 - Headless Chrome with `--virtual-time-budget` does not run the animation loop reliably. Use it only for a layout screenshot.
+- After changing the page, serve the report folder with the header `Content-Security-Policy: default-src 'self'; style-src-attr 'none'`, load it, and check that the styles apply (bar widths, chip and KPI colors) and the browser console has no policy violations. `grep -c 'style=' index.html report.js` must print 0 for both.
 
 ## 6. Report
 
