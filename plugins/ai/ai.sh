@@ -6,6 +6,7 @@ export AI_AGENT_SKILLS_DIR="${AI_AGENT_DIR}/skills";
 
 export FILES_PLUGIN_AI_AGENT_SKILLS="${FILES_PLUGIN_ROOT}/skills";
 export FILES_PLUGIN_AI_AGENTS_MD="${FILES_PLUGIN_ROOT}/AGENTS.md";
+export FILES_PLUGIN_AI_OVNFS_MOUNT="${HOME}/code/.checkouts";
 
 
 # install opencode, jcode, codex, claude, antigravity and pi
@@ -96,5 +97,19 @@ function ai_setup_agents_md() {
 	done
 }
 
+
+# Point ovnfs's checkout mount at the code directory. Written only when the
+# settings file is missing, so settings added later with `ovnfs config set`
+# are kept.
+function ai_setup_ovnfs() {
+	local CONFIG="${HOME}/.o2/ovnfs.yml";
+
+	[[ -e "${CONFIG}" ]] && return 0;
+
+	mkdir -p "${CONFIG%/*}" "${FILES_PLUGIN_AI_OVNFS_MOUNT}" || return 1;
+	printf 'mount: %s\n' "${FILES_PLUGIN_AI_OVNFS_MOUNT}" > "${CONFIG}";
+}
+
 ai_setup_skills
 ai_setup_agents_md
+ai_setup_ovnfs
