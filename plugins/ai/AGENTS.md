@@ -48,6 +48,7 @@ If your harness didn't inline the import below and `~/.config/ai/AGENTS.md` is n
 - Always prefer reusing existing functions over writing new ones.
 - Never write migration code (database, settings, data formats) unless explicitly asked; call it out and ask for guidance first.
 - Update branches by rebasing onto trunk, never by merging trunk in, so rebase merges stay clean.
+
 ## Git & Workflows
 
 *On Worktrees*
@@ -57,3 +58,4 @@ If your harness didn't inline the import below and `~/.config/ai/AGENTS.md` is n
     - In the same turn you open or change a PR: give its full URL, the local checkout path, and post the implementation summary on the linked Linear ticket.
     - Push your work up to the remote often.
     - Open PRs in draft first. Move them to ready for review when you are ready for them to be looked at for merge.
+    - When pushing multiple PRs to multiple repos always state the PR merge order
