@@ -9,6 +9,7 @@
 **When delegating to subagents**
     - Hand Linear, Notion and `gh` bookkeeping (status changes, comments, PR links) to a Sonnet subagent; keep the main thread for decisions and discussion.
     - Give research subagents a time limit (default 15 minutes). On rate limits or a big search space, they return partial results with coverage stated instead of retrying until done.
+    - One PR per subagent. For a stack, finish the first PR, have that agent return a handoff contract (branch, interfaces, gates), then spawn a fresh agent per later PR that starts from the contract. A single agent working through a stack runs out of context before finishing.
 
 ** When Linear is involved **
     - *Always* Link the Linear ticket to PRs
