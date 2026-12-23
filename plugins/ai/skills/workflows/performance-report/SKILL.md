@@ -57,12 +57,11 @@ gh api graphql --paginate -f q="reviewed-by:$L -author:$L is:pr updated:>=$S" -f
 ### Linear → `tickets_done.json`, `tickets_created.json`
 
 ```bash
-F='["id","title","team","project","createdAt","completedAt","createdBy","assignee","url"]'
-mcp__linear_list_issues -j "{\"assignee\":\"me\",\"completedAt\":\"$S\",\"limit\":250,\"fields\":$F}" > tickets_done.json
-mcp__linear_list_issues -j "{\"creator\":\"me\",\"createdAt\":\"$S\",\"limit\":250,\"fields\":$F}" > tickets_created.json
+source ~/.agents/skills/performance-report/scripts/linear.sh
+linear_issues "$S"     # writes both files, following pages
 ```
 
-Follow `cursor` when `hasNextPage` is true and merge the pages' `issues` arrays.
+Source it in the shell that has the `mcp-linear` command. If Linear's commands have been renamed again, check `mcp-linear --help` and update `scripts/linear.sh`.
 
 ### Slack, through Glean → `slack_docs.ndjson`
 
@@ -86,7 +85,7 @@ Message lines look like `Name (YYYY-MM-DD HH:MM): text`, with replies prefixed `
 ### Calendar → `calendar.json`
 
 ```bash
-mcp__notion_calendar_list_events "${S}T00:00:00-08:00" "${U}T23:59:59-08:00" "America/Los_Angeles" > calendar.json
+mcp-notion calendar_list_events "${S}T00:00:00-08:00" "${U}T23:59:59-08:00" "America/Los_Angeles" > calendar.json
 ```
 
 `ingest.mjs` keeps events with `isMeeting`, at least two attendees, not declined and a timed period, which drops focus blocks, breaks and all-day markers.
@@ -114,7 +113,7 @@ A 90-day backfill was run this way. The same raw file names apply; only the coll
 - **GitHub:** one query over the whole window fails with HTTP 502 and search stops at 1,000 results. Split the authored-PR query by `created:A..B` ranges of about 200 PRs each (check sizes with `issueCount`), use `first:40` and `reviews(first:30)`, add one query for `merged:>=$S created:<$S`, retry on failure, and merge with `jq -s 'unique_by(.url)'`.
 - **Slack:** search one week at a time with a date range in the facet, `{"fieldName":"last_updated_at","values":[{"relationType":"GT","value":"<day before>"},{"relationType":"LT","value":"<day after>"}]}`, then de-duplicate the URLs before fetching contents.
 - **Calendar:** call once per 30 days and merge the events into one `calendar.json` with the shape `{"accounts":[{"calendars":[{"events":[…]}]}]}`.
-- **Linear:** one call, following `cursor`.
+- **Linear:** `linear_issues "$S"` covers any window length.
 - **Qualitative callouts:** split the window into chunks of about three weeks and give each to a subagent, at medium effort, in one batch. Give each a text file of the Slack messages in its range (thread root plus in-range lines) and the rules from section 2, and have it write the three JSONL files. Review the kudos before ingesting and drop any that are not praise.
 - `build.mjs` drops empty weeks at either end of the collected range.
 
