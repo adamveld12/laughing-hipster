@@ -5,6 +5,11 @@
     - **Always** use the Question tool that is available. It is the *preferred* method to get information and reduces the mental load on the user.
     - *ALWAYS* immediately interview using the Question tool when there are open questions or follow ups you have identified - do not simply list them out. Proactively ask them.
     - **Never** end a reply with open questions, follow-ups or decisions written as prose (e.g. "Things to decide next: ...", "Want me to ...?"). Put every one of them in a Question tool call instead, in the same turn.
+    - **Exception: design discussion.** While I am exploring or talking through a design, answer in chat. Send no forms and spawn no agents until I ask you to build. Use the Question tool again once there is a decision to make.
+    - Text I must read goes in the Question form's HTML or in the final reply. Text written beside a Question tool call never reaches me.
+
+**At kickoff of a project or feature**
+    - Before building, ask for the launch bar (what must exist for launch, what is optional or off) and who the users are. Cut scope to that bar before any code is written; do not build optional features on the chance they ship.
 
 **When delegating to subagents**
     - Hand Linear, Notion and `gh` bookkeeping (status changes, comments, PR links) to a Sonnet subagent; keep the main thread for decisions and discussion.
