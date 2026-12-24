@@ -6,6 +6,8 @@ export AI_AGENT_SKILLS_DIR="${AI_AGENT_DIR}/skills";
 
 export FILES_PLUGIN_AI_AGENT_SKILLS="${FILES_PLUGIN_ROOT}/skills";
 export FILES_PLUGIN_AI_AGENTS_MD="${FILES_PLUGIN_ROOT}/AGENTS.md";
+export FILES_PLUGIN_AI_RULES_MD="${FILES_PLUGIN_ROOT}/RULES.md";
+export FILES_PLUGIN_AI_OVNFS_MOUNT="${HOME}/code/.checkouts";
 
 
 # install opencode, jcode, codex, claude, antigravity and pi
@@ -96,5 +98,35 @@ function ai_setup_agents_md() {
 	done
 }
 
+
+# Link plugins/ai/RULES.md as omp's user-level sticky rules, which subagents
+# also load (they skip AGENTS.md). An existing regular file is left alone.
+function ai_setup_rules_md() {
+	local SOURCE="${FILES_PLUGIN_AI_RULES_MD}";
+	local TARGET="${HOME}/.omp/agent/RULES.md";
+	[[ -f "${SOURCE}" ]] || return 1;
+	[[ "${TARGET}" -ef "${SOURCE}" ]] && return 0;
+	if [[ -e "${TARGET}" && ! -L "${TARGET}" ]]; then
+		files_debug_log "[ai] skipping ${TARGET}: regular file exists";
+		return 0;
+	fi
+	mkdir -p "${TARGET%/*}" && ln -fs "${SOURCE}" "${TARGET}";
+}
+
+
+# Point ovnfs's checkout mount at the code directory. Written only when the
+# settings file is missing, so settings added later with `ovnfs config set`
+# are kept.
+function ai_setup_ovnfs() {
+	local CONFIG="${HOME}/.o2/ovnfs.yml";
+
+	[[ -e "${CONFIG}" ]] && return 0;
+
+	mkdir -p "${CONFIG%/*}" "${FILES_PLUGIN_AI_OVNFS_MOUNT}" || return 1;
+	printf 'mount: %s\n' "${FILES_PLUGIN_AI_OVNFS_MOUNT}" > "${CONFIG}";
+}
+
 ai_setup_skills
 ai_setup_agents_md
+ai_setup_rules_md
+ai_setup_ovnfs

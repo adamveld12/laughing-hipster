@@ -5,6 +5,16 @@
     - **Always** use the Question tool that is available. It is the *preferred* method to get information and reduces the mental load on the user.
     - *ALWAYS* immediately interview using the Question tool when there are open questions or follow ups you have identified - do not simply list them out. Proactively ask them.
     - **Never** end a reply with open questions, follow-ups or decisions written as prose (e.g. "Things to decide next: ...", "Want me to ...?"). Put every one of them in a Question tool call instead, in the same turn.
+    - **Exception: design discussion.** While I am exploring or talking through a design, answer in chat. Send no forms and spawn no agents until I ask you to build. Use the Question tool again once there is a decision to make.
+    - Text I must read goes in the Question form's HTML or in the final reply. Text written beside a Question tool call never reaches me.
+
+**At kickoff of a project or feature**
+    - Before building, ask for the launch bar (what must exist for launch, what is optional or off) and who the users are. Cut scope to that bar before any code is written; do not build optional features on the chance they ship.
+
+**When delegating to subagents**
+    - Hand Linear, Notion and `gh` bookkeeping (status changes, comments, PR links) to a Sonnet subagent; keep the main thread for decisions and discussion.
+    - Give research subagents a time limit (default 15 minutes). On rate limits or a big search space, they return partial results with coverage stated instead of retrying until done.
+    - One PR per subagent. For a stack, finish the first PR, have that agent return a handoff contract (branch, interfaces, gates), then spawn a fresh agent per later PR that starts from the contract. A single agent working through a stack runs out of context before finishing.
 
 ** When Linear is involved **
     - *Always* Link the Linear ticket to PRs
@@ -44,11 +54,14 @@ If your harness didn't inline the import below and `~/.config/ai/AGENTS.md` is n
 - Always prefer reusing existing functions over writing new ones.
 - Never write migration code (database, settings, data formats) unless explicitly asked; call it out and ask for guidance first.
 - Update branches by rebasing onto trunk, never by merging trunk in, so rebase merges stay clean.
+
 ## Git & Workflows
 
 *On Worktrees*
     - Prefer using the git-worktree skill
 
 *On Pushing and PRs*
+    - In the same turn you open or change a PR: give its full URL, the local checkout path, and post the implementation summary on the linked Linear ticket.
     - Push your work up to the remote often.
     - Open PRs in draft first. Move them to ready for review when you are ready for them to be looked at for merge.
+    - When pushing multiple PRs to multiple repos always state the PR merge order
